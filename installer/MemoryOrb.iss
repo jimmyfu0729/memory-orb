@@ -1,6 +1,6 @@
 ﻿; 霞云内存球 - Inno Setup 安装脚本
 #define AppName "霞云内存球"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppExeName "MemoryOrb.exe"
 
 [Setup]
@@ -14,7 +14,7 @@ DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
-OutputBaseFilename=霞云内存球安装包_v1.0
+OutputBaseFilename=霞云内存球安装包_v1.1
 SetupIconFile=..\app.ico
 UninstallDisplayIcon={app}\MemoryOrb.exe
 Compression=lzma2/ultra64
@@ -33,7 +33,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "开机自动启动"; GroupDescription: "启动选项"
 
 [Files]
-Source: "..\build\installer_payload\MemoryOrb.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\native\MemoryOrb.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"

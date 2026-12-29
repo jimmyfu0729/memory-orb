@@ -7,8 +7,9 @@
 English · [简体中文](README.md)
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows)
-![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)
-![Renderer](https://img.shields.io/badge/Renderer-WebGL2%20%2B%20WPF%20%2B%20WebView2-ff6b9d)
+![Language](https://img.shields.io/badge/Core-Native%20C%2B%2B17-00599C?logo=cplusplus)
+![Renderer](https://img.shields.io/badge/Renderer-WebGL2%20%2B%20Win32%20DComp%20%2B%20WebView2-ff6b9d)
+![Size](https://img.shields.io/badge/Portable%20EXE-~0.5%20MB-2ecc71)
 ![GitHub release](https://img.shields.io/github/v/release/jimmyfu0729/memory-orb?color=ffb347)
 ![License](https://img.shields.io/github/license/jimmyfu0729/memory-orb?color=blueviolet)
 
@@ -62,18 +63,27 @@ Inside the orb, a custom WebGL2 fragment shader volumetrically marches coral pin
 
 ## Download & Installation
 
-Both options are self-contained and bundle the .NET runtime, so target PCs do **not** need .NET installed. Windows 10/11 with the Edge WebView2 Runtime is all that is required.
+The core is written in **native C++ with DirectComposition and WebView2's native COM APIs**, statically linked (`/MT` CRT + static WebView2 loader) so the entire app — including the embedded HTML and shaders — fits in an EXE smaller than half a megabyte. Target PCs do **not** need .NET or the Visual C++ Redistributable installed; Windows 10/11's built-in Edge WebView2 Runtime is all that is required.
+
+| Metric | Size |
+| --- | --- |
+| Portable single-file EXE | **~0.5 MB** (~508 KB) |
+| Installer EXE | **~2.4 MB** (mostly Inno Setup's own wizard stub) |
+| Installed main EXE | **~0.5 MB** (no loose DLLs in install folder) |
+| Host process working set | **~23 MB** |
+
+Choose whichever option you prefer:
 
 ### Option A: Installer (Recommended)
 
-1. Download `MemoryOrb_Setup_v1.0.exe` from [Releases](https://github.com/jimmyfu0729/memory-orb/releases) (or use this [direct link](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.0.0/MemoryOrb_Setup_v1.0.exe)).
+1. Download `MemoryOrb_Setup_v1.1.exe` from [Releases](https://github.com/jimmyfu0729/memory-orb/releases) (or use this [direct link](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.1.0/MemoryOrb_Setup_v1.1.exe)).
 2. Run the setup wizard: choose the install location (defaults to `%LOCALAPPDATA%\MemoryOrb`, **no admin rights / UAC prompt required**), desktop shortcut, and startup launch options. (The installer UI is in Simplified Chinese.)
 3. It registers an entry in Windows **Settings → Apps → Installed apps** for clean uninstallation. If WebView2 Runtime is missing on the target PC, the installer downloads and installs the official runtime automatically.
 4. **Uninstall**: Use Windows **Settings → Apps → Installed apps → 霞云内存球 (Memory Orb) → Uninstall**. The uninstaller stops the running app and removes startup entries, shortcuts, registry keys, and cached data.
 
 ### Option B: Portable Single-File EXE
 
-Download `MemoryOrb_Portable.exe` ([direct link](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.0.0/MemoryOrb_Portable.exe)) and double-click it from any folder on any 64-bit Windows 10/11 machine. It self-extracts runtime components into the system temp folder and needs no companion files next to it. On a fresh PC it enables startup launch by default (toggleable via right-click).
+Download `MemoryOrb_Portable.exe` ([direct link](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.1.0/MemoryOrb_Portable.exe)) and double-click it from any folder on any 64-bit Windows 10/11 machine. It is a true native single-file executable with zero loose DLLs or asset files and no runtime self-extraction step. On a fresh PC it enables startup launch by default (toggleable via right-click).
 
 > **SmartScreen note**: These executables are self-built and not code-signed. If Windows SmartScreen appears on first launch, click **More info → Run anyway**.
 
@@ -93,9 +103,9 @@ Position, dock state, and settings are stored in `%LOCALAPPDATA%\MemoryOrb\confi
 
 ## How It Works & Safety Notes
 
-- **Window & transparency**: A borderless WPF window (`AllowsTransparency=True`) hosts `WebView2CompositionControl` with `DefaultBackgroundColor = Transparent` for true composition-layer transparency. The HTML and GLSL shaders are embedded assembly resources served via `WebResourceRequested`, so a single `.exe` works with zero external asset files.
+- **Window & transparency**: A native Win32 borderless popup window (`WS_POPUP` with `DwmExtendFrameIntoClientArea` glass frame for per-pixel alpha) uses DirectComposition (`IDCompositionDevice`) attached to WebView2's native `ICoreWebView2CompositionController` (`put_RootVisualTarget`, `DefaultBackgroundColor = 0` fully transparent). Mouse messages are relayed via `SendMouseInput` and cursor changes via `CursorChanged`. The HTML and GLSL shaders are embedded `RCDATA` resources served via `WebResourceRequested` and `SHCreateMemStream`, and host communication uses `chrome.webview.postMessage` / `PostWebMessageAsJson`. The whole app runs from one tiny native `.exe` with zero external asset files.
 - **Volumetric shader**: 3D value noise is sampled from a 256×256 RGBA noise texture with hardware trilinear filtering. Domain-warped FBM forms billowing clouds, plus a counter-rotating cool-tinted mist layer. Per-step light sampling approximates directional self-shadowing and sunset scattering with front-to-back transmittance accumulation. Collapse/burst phases drive radius-dependent angular twist and cloud envelope scaling for a vortex pull-in and elastic expansion.
-- **Memory cleaning algorithm**: Iterates running processes, skipping critical OS processes (`csrss`, `lsass`, `wininit`, `winlogon`, `services`, `smss`, `dwm`, etc.) and itself. Opens other processes with the minimal `PROCESS_SET_QUOTA` right and calls `EmptyWorkingSet` / `SetProcessWorkingSetSize(-1, -1)`. Protected processes (such as security/EDR agents) that deny access are silently skipped — no privilege elevation, no process termination, no closed apps.
+- **Memory cleaning algorithm**: Runs on a background thread (`std::thread`) using a `CreateToolhelp32Snapshot` process list, skipping critical OS processes (`csrss`, `lsass`, `wininit`, `winlogon`, `services`, `smss`, `dwm`, etc.) and itself. Opens other processes with the minimal `PROCESS_SET_QUOTA` right and calls `EmptyWorkingSet` / `SetProcessWorkingSetSize(-1, -1)`, then posts the real result back to the UI message loop (`PostMessage` → `PostWebMessageAsJson`) to drive the burst rebound. Protected processes (such as security/EDR agents) that deny access are silently skipped — no privilege elevation, no process termination, no closed apps, no UI frame drops.
 - **What to expect after cleaning**: Freed memory is real available RAM reclaimed from idle working sets. Percentage climbing back gradually afterwards is normal Windows behavior as apps touch paged-out pages and use standby cache. Switching back to a just-cleaned app may briefly page memory back in.
 
 ## Building from Source
@@ -103,38 +113,32 @@ Position, dock state, and settings are stored in `%LOCALAPPDATA%\MemoryOrb\confi
 ### Prerequisites
 
 - Windows 10 / 11 (x64)
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (or a newer compatible SDK)
-- Microsoft Edge WebView2 Runtime (for running/debugging)
-- [Inno Setup](https://jrsoftware.org/isinfo.php) (only needed to build the installer; default path `C:\Program Files (x86)\Inno Setup 7\ISCC.exe`)
+- Visual Studio with the **Desktop development with C++** workload (MSVC x64 toolchain; VS 2022 or newer)
+- Microsoft Edge WebView2 Runtime (for running/debugging; `build-native.ps1` automatically downloads the WebView2 NuGet package for headers and `WebView2LoaderStatic.lib` if not present in your local NuGet cache)
+- [Inno Setup](https://jrsoftware.org/isinfo.php) (only needed to build the installer; looks for `C:\Program Files (x86)\Inno Setup 7\ISCC.exe`)
+
+**No .NET SDK is required to build.**
 
 ### One-Click Build Script
 
-Run the bundled script from the repo root (it retries transient antivirus file locks automatically):
+Run the bundled script from the repo root (it compiles the native C++ EXE via `build-native.ps1` and then builds the Inno Setup installer, retrying transient antivirus file locks):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-release.ps1
 ```
 
 Outputs in `dist\`:
-- `dist\霞云内存球_便携版.exe`
-- `dist\霞云内存球安装包_v1.0.exe`
+- `dist\霞云内存球_便携版.exe` (~0.5 MB portable EXE)
+- `dist\霞云内存球安装包_v1.1.exe` (~2.4 MB installer)
 
 ### Manual Commands
 
 ```powershell
-# Debug / local build
-dotnet restore .\MemoryOrb.csproj
-dotnet build .\MemoryOrb.csproj -c Release
+# Build just the native single-file EXE (outputs to build\native\MemoryOrb.exe)
+powershell -ExecutionPolicy Bypass -File .\build-native.ps1
 
-# Self-contained single-file payload for the installer (uncompressed inner layer for LZMA)
-dotnet publish .\MemoryOrb.csproj -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=false -p:DebugType=none -o "build/installer_payload"
-
-# Compressed self-contained single-file portable EXE
-dotnet publish .\MemoryOrb.csproj -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "build/single_extract"
+# Or specify a custom output path
+powershell -ExecutionPolicy Bypass -File .\build-native.ps1 -OutputPath .\out\MemoryOrb.exe
 
 # Build the Inno Setup installer
 & "C:\Program Files (x86)\Inno Setup 7\ISCC.exe" .\installer\MemoryOrb.iss
@@ -144,20 +148,20 @@ dotnet publish .\MemoryOrb.csproj -c Release -r win-x64 --self-contained true `
 
 ```text
 memory-orb/
-├── MemoryOrb.csproj              # .NET 8 WPF project, NuGet & embedded resource config
-├── Program.cs                    # Entry point, single-instance mutex, crash logging
-├── OrbWindow.cs                  # Window state machine, edge-dock ribbon logic, context menu, JS bridge
-├── MemoryCleaner.cs              # GlobalMemoryStatusEx readings & working-set trimming
-├── NativeMethods.cs              # Win32 / Kernel32 / User32 / psapi P/Invoke declarations
-├── AppConfig.cs                  # JSON settings persistence & HKCU Run / StartupApproved keys
-├── app.ico                       # App & shortcut icon
+├── native/
+│   ├── main.cpp                  # Native Win32 + DirectComposition + WebView2 COM window, dock state machine, RAM cleaner, autostart & config
+│   └── app.manifest              # PerMonitorV2 DPI awareness & asInvoker manifest
+├── app.ico                       # App & shortcut icon (embedded in EXE resources)
 ├── web/
-│   └── index.html                # WebGL2 shaders, CSS HUD, animation timeline & pointer handling
+│   └── index.html                # WebGL2 volumetric cloud shaders, CSS HUD, animation timeline & pointer handling (embedded via RCDATA)
 ├── installer/
-│   ├── MemoryOrb.iss             # Inno Setup install/uninstall script (Simplified Chinese wizard)
+│   ├── MemoryOrb.iss             # Inno Setup install/uninstall script (v1.1, Simplified Chinese wizard)
 │   └── ChineseSimplified.isl     # Simplified Chinese messages for Inno Setup
 ├── docs/images/                  # README screenshots and diagrams
+├── build-native.ps1              # MSVC + rc.exe + WebView2LoaderStatic native build script
 ├── build-release.ps1             # One-click build for portable EXE & installer
+├── .gitignore                    # Excludes build outputs and temp files
+├── LICENSE                       # MIT License
 ├── README.md                     # 中文说明
 └── README_EN.md                  # English documentation
 ```

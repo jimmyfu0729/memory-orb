@@ -7,8 +7,9 @@
 [English](README_EN.md) · 简体中文
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows)
-![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)
-![Renderer](https://img.shields.io/badge/Renderer-WebGL2%20%2B%20WPF%20%2B%20WebView2-ff6b9d)
+![Language](https://img.shields.io/badge/Core-Native%20C%2B%2B17-00599C?logo=cplusplus)
+![Renderer](https://img.shields.io/badge/Renderer-WebGL2%20%2B%20Win32%20DComp%20%2B%20WebView2-ff6b9d)
+![Size](https://img.shields.io/badge/Portable%20EXE-~0.5%20MB-2ecc71)
 ![GitHub release](https://img.shields.io/github/v/release/jimmyfu0729/memory-orb?color=ffb347)
 ![License](https://img.shields.io/github/license/jimmyfu0729/memory-orb?color=blueviolet)
 
@@ -62,18 +63,27 @@
 
 ## 下载与安装
 
-两种方式任选其一，均已内置 .NET 运行时与全部依赖，目标电脑**不需要安装 .NET**（Windows 10/11 自带的 Edge WebView2 Runtime 即可运行）。
+主程序采用**原生 C++ + DirectComposition + WebView2 原生接口**编写，配合 `/MT` 静态编译与静态 WebView2 加载器，把全部依赖和网页资源打进一个不到半兆的小 exe 里。**不需要安装 .NET，也不需要安装 VC++ 运行库**，只需要 Windows 10/11 自带的 Edge WebView2 Runtime。
+
+| 指标 | 大小 |
+| --- | --- |
+| 便携版单文件 exe | **约 0.5 MB**（约 508 KB） |
+| 安装包 exe | **约 2.4 MB**（含 Inno Setup 安装器自身模板） |
+| 安装后的主程序 | **约 0.5 MB**（安装目录无 DLL） |
+| 主进程自身工作集内存 | **约 23 MB** |
+
+两种方式任选其一：
 
 ### 方式 A：安装包（推荐）
 
-1. 前往 [Releases](https://github.com/jimmyfu0729/memory-orb/releases) 下载 `MemoryOrb_Setup_v1.0.exe`（也可直接点击[直链下载](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.0.0/MemoryOrb_Setup_v1.0.exe)）。
+1. 前往 [Releases](https://github.com/jimmyfu0729/memory-orb/releases) 下载 `MemoryOrb_Setup_v1.1.exe`（也可直接点击[直链下载](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.1.0/MemoryOrb_Setup_v1.1.exe)）。
 2. 双击运行简体中文安装向导：可选择安装目录（默认 `%LOCALAPPDATA%\MemoryOrb`，**免管理员权限、不弹 UAC**）、桌面快捷方式与开机自动启动。
 3. 安装完成后会自动在开始菜单与系统「设置 → 应用 → 安装的应用」中注册卸载入口；如果目标机器缺少 WebView2 Runtime，安装包会自动引导下载官方运行时。
 4. **卸载**：在系统「设置 → 应用 → 安装的应用」中找到「霞云内存球」卸载即可（会自动关闭进程并清理自启项、快捷方式与缓存文件）。
 
 ### 方式 B：单文件便携版
 
-下载 `MemoryOrb_Portable.exe`（[直链](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.0.0/MemoryOrb_Portable.exe)），拷到任意位置或任意一台 64 位 Windows 10/11 电脑双击运行即可。单文件会在启动时自动解压运行时组件到系统临时目录，不需要同目录伴随任何文件；在新电脑首次运行时默认开启开机自启。
+下载 `MemoryOrb_Portable.exe`（[直链](https://github.com/jimmyfu0729/memory-orb/releases/download/v1.1.0/MemoryOrb_Portable.exe)），拷到任意位置或任意一台 64 位 Windows 10/11 电脑双击运行即可。它是真正的单文件原生程序，不需要同目录伴随任何 DLL 或资源文件，启动也无需解压运行时；在新电脑首次运行时默认开启开机自启。
 
 > **SmartScreen 提示**：软件为本地构建、未购买代码签名证书。若首次运行时出现蓝色 SmartScreen 提示，点击「更多信息」→「仍要运行」即可。
 
@@ -93,9 +103,9 @@
 
 ## 技术原理与安全性
 
-- **窗口与渲染**：WPF 无边框透明窗口（`AllowsTransparency=True`）承载 `WebView2CompositionControl`（`DefaultBackgroundColor = Transparent`），基于 D3DImage 合成实现真透明。HTML 与 GLSL 着色器作为嵌入资源编译进程序集，运行时通过 `WebResourceRequested` 返回，因此单文件运行不需要外置网页目录。
+- **窗口与渲染**：原生 Win32 无边框窗口（`WS_POPUP` + `DwmExtendFrameIntoClientArea` 扩展玻璃帧实现逐像素 alpha 合成）搭配 DirectComposition（`IDCompositionDevice`）与 WebView2 原生 `ICoreWebView2CompositionController`（`put_RootVisualTarget` 挂载合成视觉树、`DefaultBackgroundColor = 0` 全透明背景），鼠标消息通过 `SendMouseInput` 转发给 WebView2，光标样式跟随 `CursorChanged` 事件。HTML 与 GLSL 着色器作为 `RCDATA` 资源嵌入 exe，通过 `WebResourceRequested` + `SHCreateMemStream` 内存流直接返回，单文件运行不需要任何外置文件。前后端通过 `chrome.webview.postMessage` / `PostWebMessageAsJson` 通信。
 - **体积霞云着色器**：采用 256×256 噪声纹理做三线性 3D 值噪声采样，FBM 多层叠加 + 三角函数域扭曲生成云团，反向差速流动的雾气层叠加冷色虹彩；每个采样点朝光源方向二次采样计算自阴影与日照散射，最后做前向合成（front-to-back accumulation）。玻璃外壳叠加粗糙度较高的多层高光（毛玻璃感而非镜面）与角向虹彩菲涅尔边缘。坍缩与爆发阶段通过扭转角（随半径变化）与云团包络半径实现真实旋涡吸入与弹性外扩。
-- **内存清理算法**：枚举系统进程，跳过关键系统进程（如 `csrss`、`lsass`、`wininit`、`winlogon`、`services`、`smss`、`dwm` 等）与当前进程自身，对其余进程用 `OpenProcess(PROCESS_SET_QUOTA)` 申请最小权限句柄并调用 `EmptyWorkingSet` / `SetProcessWorkingSetSize(-1, -1)`。对拒绝访问的系统保护进程（如安全软件）直接静默跳过，不弹错、不提权。
+- **内存清理算法**：在后台线程（`std::thread`）中用 `CreateToolhelp32Snapshot` 枚举系统进程，跳过关键系统进程（如 `csrss`、`lsass`、`wininit`、`winlogon`、`services`、`smss`、`dwm` 等）与当前进程自身，对其余进程用 `OpenProcess(PROCESS_SET_QUOTA)` 申请最小权限句柄并调用 `EmptyWorkingSet` / `SetProcessWorkingSetSize(-1, -1)`，完成后通过 `PostMessage` 回传主线程再推送给前端触发爆发回弹。对拒绝访问的系统保护进程（如安全软件）直接静默跳过，不弹错、不提权、不卡动画帧。
 - **清理效果说明**：清理不会杀掉任何进程，而是把进程暂时不用的内存页换出到页面文件。刚清理完的「已释放」就是系统可用内存的真实增量；之后内存数字随软件使用慢慢回升属于 Windows 的正常缓存与工作集行为。悬停或频繁切换刚清理的应用时可能会有极短暂的换页加载。
 
 ## 从源码构建
@@ -103,38 +113,32 @@
 ### 环境要求
 
 - Windows 10 / 11（x64）
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)（或兼容的新版 SDK）
-- Microsoft Edge WebView2 Runtime（开发调试需要）
-- [Inno Setup](https://jrsoftware.org/isinfo.php)（仅构建安装包时需要，默认路径 `C:\Program Files (x86)\Inno Setup 7\ISCC.exe`）
+- Visual Studio（含「使用 C++ 的桌面开发」工作负载 / MSVC x64 编译工具，支持 VS 2022 或更新版本）
+- Microsoft Edge WebView2 Runtime（运行与调试需要；构建所需的 WebView2 头文件与静态加载库若本机 NuGet 缓存没有，`build-native.ps1` 会自动从 nuget.org 下载解压）
+- [Inno Setup](https://jrsoftware.org/isinfo.php)（仅构建安装包时需要，默认查找 `C:\Program Files (x86)\Inno Setup 7\ISCC.exe`）
+
+构建**不需要 .NET SDK**。
 
 ### 一键构建便携版 + 安装包
 
-仓库根目录自带 PowerShell 脚本 `build-release.ps1`（内置杀毒软件短暂锁文件的自动重试逻辑）：
+仓库根目录自带 PowerShell 脚本 `build-release.ps1`（内部调用 `build-native.ps1` 编译原生 C++，再调用 Inno Setup 打包，内置杀毒软件短暂锁文件的自动重试逻辑）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-release.ps1
 ```
 
 产物输出在 `dist\` 目录：
-- `dist\霞云内存球_便携版.exe`
-- `dist\霞云内存球安装包_v1.0.exe`
+- `dist\霞云内存球_便携版.exe`（约 0.5 MB）
+- `dist\霞云内存球安装包_v1.1.exe`（约 2.4 MB）
 
 ### 手动构建命令
 
 ```powershell
-# 还原与本地调试构建（框架依赖）
-dotnet restore .\MemoryOrb.csproj
-dotnet build .\MemoryOrb.csproj -c Release
+# 仅编译原生单文件 exe（输出到 build\native\MemoryOrb.exe）
+powershell -ExecutionPolicy Bypass -File .\build-native.ps1
 
-# 自包含单文件（安装包内嵌负载，不内层压缩以便 Inno LZMA 压缩）
-dotnet publish .\MemoryOrb.csproj -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=false -p:DebugType=none -o "build/installer_payload"
-
-# 自包含单文件便携版（内层压缩，文件更小）
-dotnet publish .\MemoryOrb.csproj -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "build/single_extract"
+# 指定输出路径
+powershell -ExecutionPolicy Bypass -File .\build-native.ps1 -OutputPath .\out\MemoryOrb.exe
 
 # 编译 Inno Setup 中文安装包
 & "C:\Program Files (x86)\Inno Setup 7\ISCC.exe" .\installer\MemoryOrb.iss
@@ -144,20 +148,20 @@ dotnet publish .\MemoryOrb.csproj -c Release -r win-x64 --self-contained true `
 
 ```text
 memory-orb/
-├── MemoryOrb.csproj              # .NET 8 WPF 工程与 NuGet / 嵌入资源配置
-├── Program.cs                    # 入口、单实例 Mutex、未处理异常日志
-├── OrbWindow.cs                  # 悬浮窗状态机、贴边霞光交互、右键菜单、WebView2 桥接
-├── MemoryCleaner.cs              # GlobalMemoryStatusEx 读数与工作集清理
-├── NativeMethods.cs              # Win32 / Kernel32 / User32 / psapi P/Invoke 定义
-├── AppConfig.cs                  # 配置持久化、注册表开机自启与卸载偏好
-├── app.ico                       # 应用与快捷方式图标
+├── native/
+│   ├── main.cpp                  # 原生 Win32 + DirectComposition + WebView2 COM 窗口、状态机、内存清理、自启与配置
+│   └── app.manifest              # PerMonitorV2 DPI 感知与 asInvoker 权限清单
+├── app.ico                       # 应用与快捷方式图标（嵌入 exe 资源）
 ├── web/
-│   └── index.html                # WebGL2 体积云/霞云着色器、CSS HUD、动画时间轴与指针交互
+│   └── index.html                # WebGL2 体积云/霞云着色器、CSS HUD、动画时间轴与指针交互（编译时嵌入 exe）
 ├── installer/
-│   ├── MemoryOrb.iss             # Inno Setup 中文安装/卸载脚本
+│   ├── MemoryOrb.iss             # Inno Setup 中文安装/卸载脚本（v1.1）
 │   └── ChineseSimplified.isl     # Inno Setup 简体中文语言文件
 ├── docs/images/                  # README 展示截图
-├── build-release.ps1             # 一键构建单文件与安装包脚本
+├── build-native.ps1              # 原生 MSVC + rc.exe + WebView2LoaderStatic 编译脚本
+├── build-release.ps1             # 一键构建便携版与安装包脚本
+├── .gitignore                    # 忽略构建产物与本地临时文件
+├── LICENSE                       # MIT License
 ├── README.md                     # 中文说明
 └── README_EN.md                  # English README
 ```
