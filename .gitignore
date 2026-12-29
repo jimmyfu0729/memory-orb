@@ -1,0 +1,40 @@
+# .NET build outputs
+bin/
+obj/
+out/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# Local publish & packaging artifacts
+build/
+dist/
+artifacts/
+
+# IDE / user state
+.vs/
+.idea/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.DotSettings.user
+
+# Publish profile secrets / local env
+*.pubxml.user
+.env
+.env.*
+
+# Windows / Explorer junk
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Test results & logs
+TestResults/
+*.log
+
+# Inno Setup intermediate output
+installer/Output/
+*.iss~
